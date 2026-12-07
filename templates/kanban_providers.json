@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "defaultProviderId": "auto",
+  "discovery": {
+    "kimi": true,
+    "claude-code": true,
+    "codex": true
+  },
+  "providers": []
+}

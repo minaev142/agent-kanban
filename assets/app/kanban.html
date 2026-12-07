@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Канбан агентов Kimi Code</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="stylesheet" href="/kanban.css">
+</head>
+<body>
+  <header class="header">
+    <div>
+      <div class="heading-row">
+        <h1 id="project">Канбан агентов</h1>
+        <select id="project-select" class="project-select" aria-label="Текущий проект" title="Переключить проект"></select>
+        <span id="save-status" class="status">Загрузка…</span>
+        <button id="kimi-status" class="status kimi-status" type="button" title="Проверить или запустить Kimi Code">Kimi: проверка…</button>
+      </div>
+      <p id="updated" class="subtitle"></p>
+    </div>
+    <div class="actions">
+      <button id="usage-summary" class="usage-summary" type="button" aria-label="Обновить лимиты Kimi" title="Обновить лимиты Kimi">
+        <span id="usage-5h">5 ч: …</span>
+        <span id="usage-month">Месяц: …</span>
+        <span id="usage-5h-reset">Сброс 5 ч: …</span>
+      </button>
+      <div class="notification-center">
+        <button id="notifications-toggle" class="notification-toggle" type="button" aria-label="Уведомления" aria-expanded="false" aria-controls="notifications-panel" title="Непрочитанные уведомления">
+          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="notifications-count" class="notifications-count" hidden>0</span>
+        </button>
+        <section id="notifications-panel" class="notifications-panel" aria-label="Непрочитанные уведомления" hidden>
+          <div class="notifications-panel-header">
+            <h2>Уведомления</h2>
+            <button id="notifications-read-all" class="notification-read-all" type="button">Прочитать все</button>
+          </div>
+          <div id="notifications-list" class="notifications-list"></div>
+        </section>
+      </div>
+      <button id="connect-project" class="button" type="button">+ Проект</button>
+      <button id="manage-workspaces" class="button" type="button">Воркспейсы</button>
+      <button id="manage-skills" class="button" type="button">Skills</button>
+      <button id="manage-mcp" class="button" type="button">MCP</button>
+      <button id="open-documents" class="button" type="button">Документы</button>
+      <button id="export" class="button" type="button">Экспорт JSON</button>
+      <button id="add-epic" class="button" type="button">+ Эпик</button>
+      <button id="add-card" class="button primary" type="button">+ Задача</button>
+    </div>
+  </header>
+
+  <nav class="status-navigation" aria-label="Статусы задач">
+    <div id="status-tabs" class="status-tabs" role="tablist"></div>
+    <div class="status-actions">
+      <button id="add-group" class="button compact" type="button">+ Группа</button>
+      <button id="board-settings" class="button compact" type="button">Настройка</button>
+    </div>
+  </nav>
+
+  <div class="toolbar">
+    <input id="search" class="search" type="search" placeholder="Поиск по задачам и эпикам…" aria-label="Поиск по карточкам">
+    <span class="hint">Нажатие открывает диалог · перетаскивание меняет статус</span>
+  </div>
+
+  <main>
+    <div id="loading" class="loading">Загрузка канбан-доски…</div>
+    <div id="board" class="board" hidden></div>
+    <p id="note" class="note" hidden></p>
+  </main>
+
+  <dialog id="document-dialog" class="editor-dialog document-dialog">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow">Markdown WYSIWYG</span>
+        <h2>Редактор документа</h2>
+      </div>
+      <button id="close-document" class="icon-button" type="button" aria-label="Закрыть">×</button>
+    </div>
+    <div class="document-content">
+      <form id="document-open-form" class="document-open-form">
+        <input id="document-path" required maxlength="4000" placeholder="C:\\Project\\docs\\file.md" aria-label="Путь к Markdown-файлу">
+        <button id="browse-document" class="button path-picker" type="button">Обзор…</button>
+        <button class="button" type="submit">Открыть</button>
+      </form>
+      <p id="document-error" class="error-message" role="alert"></p>
+      <div id="document-editor-area" hidden>
+        <div class="document-toolbar" role="toolbar" aria-label="Форматирование">
+          <select id="document-block-format" aria-label="Тип блока">
+            <option value="p">Абзац</option>
+            <option value="h1">Заголовок 1</option>
+            <option value="h2">Заголовок 2</option>
+            <option value="h3">Заголовок 3</option>
+            <option value="blockquote">Цитата</option>
+            <option value="pre">Блок кода</option>
+          </select>
+          <button class="button compact" type="button" data-document-command="bold"><strong>B</strong></button>
+          <button class="button compact" type="button" data-document-command="italic"><em>I</em></button>
+          <button class="button compact" type="button" data-document-command="inlineCode"><code>&lt;/&gt;</code></button>
+          <button class="button compact" type="button" data-document-command="insertUnorderedList">• Список</button>
+          <button class="button compact" type="button" data-document-command="insertOrderedList">1. Список</button>
+          <button class="button compact" type="button" data-document-command="insertTable">Таблица</button>
+          <span class="document-save-status" id="document-save-status"></span>
+        </div>
+        <div id="document-editor" class="document-editor markdown" contenteditable="true" spellcheck="true" aria-label="Содержимое Markdown-документа"></div>
+        <p class="muted">Правки выполняются прямо в отрендеренном документе. PlantUML редактируется через исходный код под диаграммой.</p>
+      </div>
+      <div class="dialog-actions">
+        <button id="cancel-document" class="button" type="button">Закрыть</button>
+        <button id="save-document" class="button primary" type="button">Сохранить</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="plantuml-file-dialog" class="editor-dialog document-dialog plantuml-file-dialog">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow">PlantUML</span>
+        <h2>Редактор диаграммы</h2>
+      </div>
+      <button id="close-plantuml-file" class="icon-button" type="button" aria-label="Закрыть">×</button>
+    </div>
+    <div class="document-content plantuml-file-content">
+      <form id="plantuml-file-open-form" class="document-open-form">
+        <input id="plantuml-file-path" required maxlength="4000" placeholder="C:\\Project\\docs\\diagram.puml" aria-label="Путь к PlantUML-файлу">
+        <button id="browse-plantuml-file" class="button path-picker" type="button">Обзор…</button>
+        <button class="button" type="submit">Открыть</button>
+      </form>
+      <p id="plantuml-file-error" class="error-message" role="alert"></p>
+      <div id="plantuml-file-editor-area" hidden>
+        <div id="plantuml-file-preview" class="plantuml-file-preview"></div>
+        <details id="plantuml-file-code" class="plantuml-file-code">
+          <summary>Исходный код — превью обновляется автоматически</summary>
+          <textarea id="plantuml-file-source" spellcheck="false" aria-label="Исходный код PlantUML"></textarea>
+        </details>
+      </div>
+      <div class="dialog-actions">
+        <span id="plantuml-file-save-status" class="document-save-status"></span>
+        <button id="cancel-plantuml-file" class="button" type="button">Закрыть</button>
+        <button id="save-plantuml-file" class="button primary" type="button">Сохранить</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="board-settings-dialog" class="editor-dialog board-settings-dialog">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow">Структура доски</span>
+        <h2>Статусы и группы</h2>
+      </div>
+      <button id="close-board-settings" class="icon-button" type="button" aria-label="Закрыть">×</button>
+    </div>
+    <div class="skills-content board-settings-content">
+      <section>
+        <h3>Статусы</h3>
+        <p class="muted">Переименование сохраняет карточки. Пустой статус можно удалить.</p>
+        <div id="status-editor-list" class="settings-list"></div>
+        <div class="settings-add-row">
+          <input id="new-status-name" maxlength="100" placeholder="Название нового статуса" aria-label="Название нового статуса">
+          <button id="add-status" class="button" type="button">Добавить</button>
+        </div>
+      </section>
+      <section>
+        <h3>Группы</h3>
+        <p class="muted">Группа не меняет эпик или сессию задачи. При удалении группы карточки остаются без группы.</p>
+        <div id="group-editor-list" class="settings-list"></div>
+        <div class="settings-add-row">
+          <input id="new-group-name" maxlength="100" placeholder="Название новой группы" aria-label="Название новой группы">
+          <button id="add-group-settings" class="button" type="button">Добавить</button>
+        </div>
+      </section>
+      <p id="board-settings-error" class="error-message" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="cancel-board-settings" class="button primary" type="button">Готово</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="mcp-dialog" class="editor-dialog skills-dialog">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow">Инструменты и интеграции</span>
+        <h2>MCP проекта</h2>
+        <p id="mcp-project" class="subtitle"></p>
+      </div>
+      <button id="close-mcp" class="icon-button" type="button" aria-label="Закрыть">×</button>
+    </div>
+    <div class="skills-content">
+      <p class="muted">Конфигурация хранится в <code>.kimi-code/mcp.json</code>. Новые серверы подключаются к новым сессиям Kimi.</p>
+      <div id="mcp-list" class="skills-list"></div>
+      <form id="mcp-add-form" class="skill-add-form">
+        <div class="field-row two-columns">
+          <div class="field">
+            <label for="mcp-name">Имя сервера</label>
+            <input id="mcp-name" required maxlength="100" pattern="[A-Za-z0-9._-]+" placeholder="my-mcp">
+          </div>
+          <div class="field">
+            <label for="mcp-transport">Тип подключения</label>
+            <select id="mcp-transport">
+              <option value="http">HTTP</option>
+              <option value="stdio">Локальная команда (stdio)</option>
+              <option value="sse">SSE (legacy)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="mcp-target">URL или команда</label>
+          <input id="mcp-target" required maxlength="4000" placeholder="http://localhost:3000/mcp или npx">
+        </div>
+        <div class="field" id="mcp-args-field">
+          <label for="mcp-args">Аргументы команды через пробел — необязательно</label>
+          <input id="mcp-args" maxlength="4000" placeholder="run --project C:\\MCP\\Server.csproj">
+        </div>
+        <div class="field" id="mcp-token-field">
+          <label for="mcp-token-variable">Имя переменной окружения с токеном — необязательно</label>
+          <input id="mcp-token-variable" maxlength="200" placeholder="MCP_API_TOKEN">
+          <small>Указывается только имя переменной, не сам токен.</small>
+        </div>
+        <p id="mcp-add-error" class="error-message" role="alert"></p>
+        <div class="dialog-actions">
+          <button id="cancel-mcp" class="button" type="button">Закрыть</button>
+          <button class="button primary" type="submit">Сохранить MCP</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="skills-dialog" class="editor-dialog skills-dialog">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow">Управление возможностями</span>
+        <h2>Skills проекта</h2>
+        <p id="skills-project" class="subtitle"></p>
+      </div>
+      <button id="close-skills" class="icon-button" type="button" aria-label="Закрыть">×</button>
+    </div>
+    <div class="skills-content">
+      <p class="muted">Показаны Skills из <code>.agents/skills</code> и <code>.kimi-code/skills</code>. Изменения каталога Kimi подхватывает автоматически.</p>
+      <div id="skills-list" class="skills-list"></div>
+      <form id="skill-add-form" class="skill-add-form">
+        <div class="field">
+          <label for="skill-source-path">Добавить каталог со SKILL.md</label>
+          <div class="path-input-row">
+            <input id="skill-source-path" required maxlength="4000" placeholder="C:\\Skills\\my-skill">
+            <button id="browse-skill-source" class="button path-picker" type="button">Обзор…</button>
+          </div>
+          <small>Каталог будет скопирован в .agents/skills текущего проекта. Существующие Skills не перезаписываются.</small>
+        </div>
+        <p id="skill-add-error" class="error-message" role="alert"></p>
+        <div class="dialog-actions">
+          <button id="cancel-skills" class="button" type="button">Закрыть</button>
+          <button class="button primary" type="submit">Добавить Skill</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="project-dialog" class="editor-dialog">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow">Общая канбан-доска</span>
+        <h2>Новый проект</h2>
+      </div>
+      <button id="close-project" class="icon-button" type="button" aria-label="Закрыть">×</button>
+    </div>
+    <form id="project-form" class="editor-form">
+      <div class="field">
+        <label for="project-name">Название — необязательно</label>
+        <input id="project-name" maxlength="200" placeholder="По умолчанию — имя основного воркспейса">
+      </div>
+      <div class="field">
+        <label>Воркспейсы</label>
+        <div id="project-workspace-list" class="workspace-editor-list" data-radio-name="new-project-primary"></div>
+        <button id="add-project-workspace" class="button compact workspace-add" type="button">+ Добавить воркспейс</button>
+        <small>В основном воркспейсе автоматически создастся kanban.json, а дополнительные каталоги подключатся junction-связями в workspaces/. Существующая доска сохранит карточки и структуру.</small>
+      </div>
+      <p id="project-error" class="error-message" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="cancel-project" class="button" type="button">Отмена</button>
+        <button class="button primary" type="submit">Создать проект</button>
+      </div>
+    </form>
+    <details id="connect-existing-project" class="existing-project">
+      <summary>Подключить существующую доску</summary>
+      <form id="project-connect-form" class="editor-form">
+        <div class="field">
+          <label for="project-path">Папка проекта или путь к kanban.json</label>
+          <div class="path-input-row">
+            <input id="project-path" required maxlength="4000" placeholder="C:\\Projects\\MyProject или C:\\Projects\\MyProject\\kanban.json">
+            <button id="browse-project-directory" class="button path-picker" type="button">Папка</button>
+            <button id="browse-project-file" class="button path-picker" type="button">kanban.json</button>
+          </div>
+          <small>Файл должен уже существовать. Его карточки и структура будут сохранены.</small>
+        </div>
+        <div class="field">
+          <label for="connected-project-name">Название — необязательно</label>
+          <input id="connected-project-name" maxlength="200" placeholder="По умолчанию — название из доски">
+        </div>
+        <p id="project-connect-error" class="error-message" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="button primary" type="submit">Подключить</button>
+        </div>
+      </form>
+    </details>
+  </dialog>
+
+  <dialog id="workspaces-dialog" class="editor-dialog">
+    <div class="dialog-header">
+      <div>
+        <span class="eyebrow">Рабочие директории</span>
+        <h2>Воркспейсы проекта</h2>
+        <p id="workspaces-project" class="subtitle"></p>
+      </div>
+      <button id="close-workspaces" class="icon-button" type="button" aria-label="Закрыть">×</button>
+    </div>
+    <form id="workspaces-form" class="editor-form">
+      <p class="muted">Дополнительные воркспейсы доступны агенту через junction-связи в каталоге workspaces/ основного. Существующие связи подхватываются автоматически. Удаление убирает только связь и не затрагивает исходный каталог.</p>
+      <div class="field">
+        <div id="workspace-list" class="workspace-editor-list" data-radio-name="project-primary"></div>
+        <button id="add-workspace" class="button compact workspace-add" type="button">+ Добавить воркспейс</button>
+      </div>
+      <p id="workspaces-error" class="error-message" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="cancel-workspaces" class="button" type="button">Отмена</button>
+        <button class="button primary" type="submit">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="editor" class="editor-dialog">
+    <div class="dialog-header">
+      <div>
+        <span id="editor-id" class="eyebrow"></span>
+        <h2 id="editor-title">Карточка</h2>
+      </div>
+      <button id="close-editor" class="icon-button" type="button" aria-label="Закрыть">×</button>
+    </div>
+    <form id="card-form" class="editor-form">
+      <div class="field-row two-columns">
+        <div class="field">
+          <label for="editor-kind">Тип</label>
+          <select id="editor-kind" name="kind">
+            <option value="task">Задача</option>
+            <option value="epic">Эпик</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="card-column">Статус</label>
+          <select id="card-column" name="column" required></select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="card-title">Название</label>
+        <input id="card-title" name="title" required maxlength="200">
+      </div>
+      <div id="epic-field" class="field">
+        <label for="card-epic">Эпик</label>
+        <select id="card-epic" name="epicId">
+          <option value="">Без эпика</option>
+        </select>
+        <small>Дочерняя задача получит fork текущего диалога эпика.</small>
+      </div>
+      <div class="field">
+        <label for="card-workspace">Рабочая директория</label>
+        <select id="card-workspace" name="workspace" required></select>
+        <small>Дополнительные воркспейсы доступны агенту через каталог workspaces/. Для fork-задачи сохраняется директория эпика.</small>
+      </div>
+      <div class="field">
+        <label for="card-summary">Описание</label>
+        <textarea id="card-summary" name="summary" maxlength="5000"></textarea>
+      </div>
+      <div class="field">
+        <label for="card-acceptance">Критерии приёмки — по одному на строку</label>
+        <textarea id="card-acceptance" name="acceptanceCriteria" maxlength="10000"></textarea>
+      </div>
+      <div class="field-row legacy-fields">
+        <div class="field">
+          <label for="card-period">Период</label>
+          <input id="card-period" name="period" maxlength="100" placeholder="19.11 – 24.11">
+        </div>
+        <div class="field">
+          <label for="card-sessions">Исторические сессии</label>
+          <input id="card-sessions" name="sessions" type="number" min="0" max="9999" value="0">
+        </div>
+      </div>
+      <div class="field">
+        <label for="card-refs">ID исторических сессий через запятую</label>
+        <input id="card-refs" name="sessionsRef" maxlength="1000">
+      </div>
+      <p id="form-error" class="error-message" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="delete-card" class="button danger delete" type="button">Удалить</button>
+        <button id="cancel-editor" class="button" type="button">Отмена</button>
+        <button class="button primary" type="submit">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="agent-dialog" class="agent-dialog">
+    <div class="agent-header">
+      <div class="agent-heading">
+        <div class="heading-row">
+          <span id="agent-id" class="eyebrow"></span>
+          <span id="agent-kind" class="badge"></span>
+          <span id="agent-status" class="execution-badge"></span>
+          <span id="agent-context" class="context-badge" hidden></span>
+        </div>
+        <h2 id="agent-title"></h2>
+        <p id="agent-epic" class="subtitle"></p>
+      </div>
+      <button id="close-agent" class="icon-button" type="button" aria-label="Закрыть">×</button>
+    </div>
+
+    <div class="agent-toolbar">
+      <button id="agent-edit" class="button compact" type="button">Редактировать</button>
+      <button id="agent-copy-link" class="button compact" type="button" title="Скопировать прямую ссылку на эту карточку">Ссылка</button>
+      <button id="agent-plan" class="button compact" type="button" title="Проверить текущий статус и предложить дальнейшие действия">План</button>
+      <button id="agent-compact" class="button compact" type="button" title="Сжать контекст текущей сессии Kimi Code">Сжать контекст</button>
+      <button id="agent-acceptance" class="button compact" type="button" title="Составить план приёмки по критериям">Приёмка</button>
+      <button id="agent-document" class="button compact" type="button" title="Открыть или отредактировать Markdown-документ">Документ</button>
+      <button id="agent-add-task" class="button compact" type="button">+ Задача из эпика</button>
+      <button id="agent-sync" class="button compact" type="button">Обновить контекст эпика</button>
+      <button id="agent-collect" class="button compact" type="button">Собрать итог эпика</button>
+      <button id="agent-recreate" class="button compact" type="button">Пересоздать fork</button>
+      <button id="agent-stop" class="button compact danger" type="button">Остановить</button>
+      <div class="tabs">
+        <button id="show-dialog" class="tab active" type="button">Диалог</button>
+        <button id="show-result" class="tab" type="button">Результат</button>
+      </div>
+    </div>
+
+    <div id="agent-error" class="agent-error" hidden></div>
+
+    <section id="conversation-panel" class="conversation-panel">
+      <section id="execution-error" class="execution-error" aria-live="assertive" hidden></section>
+      <div id="messages" class="messages" aria-live="polite"></div>
+      <div id="interaction" class="interaction" hidden></div>
+      <div id="session-attachments" class="session-attachments"></div>
+      <form id="prompt-form" class="composer">
+        <textarea id="prompt-text" maxlength="100000" placeholder="Опишите задание или введите / для команд и Skills…" aria-label="Запрос агенту"></textarea>
+        <div id="command-palette" class="command-palette" role="listbox" aria-label="Доступные команды и Skills" hidden></div>
+        <div id="selected-files" class="selected-files"></div>
+        <div class="composer-actions">
+          <label class="button compact file-button">
+            Прикрепить файлы
+            <input id="prompt-files" type="file" multiple hidden>
+          </label>
+          <select id="model-select" title="Модель Kimi Code для следующего запроса" aria-label="Модель Kimi Code">
+            <option value="kimi-code/k3.1-pro">K3.1 Pro (по умолчанию)</option>
+          </select>
+          <select id="permission-mode" title="Режим подтверждения действий агента" aria-label="Режим подтверждения действий">
+            <option value="manual">Подтверждать действия</option>
+            <option value="yolo" selected>Автоматически, кроме рискованных</option>
+            <option value="auto">Полностью автономно</option>
+          </select>
+          <span class="composer-hint">Ctrl+V — изображение · Ctrl+Enter — отправить</span>
+          <button id="send-prompt" class="button primary" type="submit">Отправить</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="result-panel" class="result-panel" hidden>
+      <div class="dialog-actions result-actions">
+        <button id="accept-result" class="button primary" type="button">Принять результат</button>
+        <button id="rework-result" class="button" type="button">Вернуть на доработку</button>
+        <button id="send-result-to-epic" class="button" type="button">Передать итог в эпик</button>
+      </div>
+      <h3>Итог работы</h3>
+      <div id="result-meta" class="result-meta"></div>
+      <div id="result-summary" class="result-summary"></div>
+      <h3>Изменённые файлы и проверки</h3>
+      <p class="muted">Если агент указал их в финальном ответе, они показаны выше. Полная история инструментов доступна во вкладке «Диалог».</p>
+    </section>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <aside id="notification-pushes" class="notification-pushes" popover="manual" aria-label="Новые уведомления">
+    <div class="notification-pushes-header">
+      <strong>Уведомления</strong>
+      <button id="notification-pushes-close-all" class="icon-button" type="button" aria-label="Закрыть все уведомления" title="Прочитать и закрыть все">×</button>
+    </div>
+    <div id="notification-pushes-list" class="notification-pushes-list"></div>
+  </aside>
+  <script src="/kanban.js"></script>
+</body>
+</html>

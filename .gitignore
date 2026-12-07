@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.kanban/
+.skill-test-tmp/
+*.tmp
+*.bak
